@@ -1,0 +1,25 @@
+{
+  "name": "Craftkita | Layout Program",
+  "short_name": "Craftkita",
+  "description": "Aplikasi tata letak cetak Polaroid 2R & Ganci A4 (300 DPI) untuk Canon PIXMA TS307",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eef2f6",
+  "theme_color": "#0f3d91",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

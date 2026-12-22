@@ -1,0 +1,976 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Craftkita | Layout Program</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --blue: #1d4ed8;
+      --blue-dark: #0f3d91;
+      --orange: #f97316;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      color: #0f172a;
+      background:
+        radial-gradient(at 0% 0%, rgba(191, 219, 254, 0.45) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(254, 215, 170, 0.35) 0px, transparent 48%),
+        #f1f5f9;
+      overflow-x: hidden;
+    }
+
+    .app-header {
+      background: linear-gradient(135deg, #0f3d91 0%, #1d4ed8 55%, #2563eb 100%);
+      border-bottom: 3px solid #f97316;
+      box-shadow: 0 8px 20px rgba(15, 61, 145, 0.18);
+    }
+
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+    }
+
+    .subcard {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+    }
+
+    /* Proportional A4 preview container (210 x 297 mm) */
+    .stage-wrap {
+      width: 100%;
+      max-width: 460px;
+      margin: 0 auto;
+      aspect-ratio: 210 / 297;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.1);
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Actual A4 canvas locked to exact millimeters */
+    .sheet {
+      width: 210mm;
+      height: 297mm;
+      position: relative;
+      background: #ffffff;
+      transform-origin: top left;
+      will-change: transform;
+    }
+
+    .slot {
+      position: absolute;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    .slot:active {
+      cursor: grabbing;
+    }
+
+    .slot.active-slot {
+      outline: 1.1mm solid #f97316;
+      outline-offset: -0.55mm;
+      z-index: 10;
+    }
+
+    /* Dashed cut line overlay on top of every slot */
+    .cut-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 6;
+      box-sizing: border-box;
+    }
+
+    /* Polaroid 2R anatomy: 60 x 90 mm (3.5mm top/left/right, 11mm bottom chin) */
+    .polaroid-inner {
+      width: 60mm;
+      height: 90mm;
+      padding: 3.5mm 3.5mm 11mm 3.5mm;
+      display: flex;
+      flex-direction: column;
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      overflow: hidden;
+    }
+
+    .polaroid-bg-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .photo-box {
+      position: relative;
+      overflow: hidden;
+      background: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1;
+    }
+
+    .photo-box img {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      max-width: none;
+      max-height: none;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      will-change: transform;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-10">
+
+  <!-- Header -->
+  <header class="app-header text-white sticky top-0 z-20">
+    <div class="max-w-4xl mx-auto px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-2.5">
+      <div>
+        <h1 class="text-lg sm:text-xl font-extrabold leading-tight tracking-tight text-white">Craftkita | Layout Program</h1>
+        <p class="text-[11px] sm:text-xs text-blue-100 font-medium mt-0.5">A4 Portrait (210 × 297 mm) · Canon PIXMA TS307</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="px-2.5 py-1 rounded-full bg-white/15 border border-white/25 text-white text-[11px] font-semibold whitespace-nowrap">
+          A4 · 210 × 297 mm
+        </span>
+        <span id="countBadge" class="px-3 py-1 rounded-full bg-[#f97316] text-white text-xs font-bold shadow-sm whitespace-nowrap">
+          8 pcs
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-3.5 sm:px-5 pt-4 sm:pt-5 space-y-4">
+
+    <!-- Controls Panel -->
+    <section class="card p-4 sm:p-5 space-y-4">
+
+      <!-- Product Selector -->
+      <div>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <h2 class="text-sm font-bold text-[#1d4ed8]">Pilih Preset Produk</h2>
+          <span class="text-[11px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-full">Gap 0 mm · Garis Potong</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2" id="productTabs">
+          <button type="button" data-product="polaroid" class="preset-btn text-left p-3 rounded-xl border border-blue-500 bg-blue-50 shadow-sm transition cursor-pointer">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs sm:text-sm font-bold text-[#1d4ed8]">Polaroid 2R</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#1d4ed8] text-white">8 pcs</span>
+            </div>
+            <div class="text-[11px] text-blue-800 mt-1">6×9 cm · 6P + 2L = 8 pcs</div>
+          </button>
+
+          <button type="button" data-product="ganci_rect" class="preset-btn text-left p-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition cursor-pointer">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs sm:text-sm font-bold text-slate-800">Ganci Persegi Panjang</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">20 pcs</span>
+            </div>
+            <div class="text-[11px] text-slate-500 mt-1">3,2×5,2 cm (5 × 4)</div>
+          </button>
+
+          <button type="button" data-product="ganci_sq" class="preset-btn text-left p-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition cursor-pointer">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs sm:text-sm font-bold text-slate-800">Ganci Persegi</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">35 pcs</span>
+            </div>
+            <div class="text-[11px] text-slate-500 mt-1">3,3×3,3 cm (5 × 7)</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Polaroid 2R Background Controls -->
+      <div id="polaroidOptions" class="subcard p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-bold text-[#1d4ed8]">Warna Luar Frame Polaroid 2R</span>
+          <div class="flex items-center gap-2">
+            <input id="frameBg" type="color" value="#ffffff" class="w-9 h-8 rounded-lg border border-slate-300 cursor-pointer bg-white p-0.5" title="Pilih warna custom" />
+            <span id="frameBgHex" class="text-xs font-mono font-bold text-slate-800 bg-white px-2.5 py-1 rounded-lg border border-slate-200">#FFFFFF</span>
+          </div>
+        </div>
+
+        <!-- Quick Swatches -->
+        <div class="flex flex-wrap items-center gap-1.5" id="swatchRow">
+          <button type="button" data-color="#ffffff" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-800 flex items-center gap-1.5 cursor-pointer">
+            <span class="w-3 h-3 rounded-full border border-slate-300" style="background:#ffffff"></span> White
+          </button>
+          <button type="button" data-color="#000000" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-800 flex items-center gap-1.5 cursor-pointer">
+            <span class="w-3 h-3 rounded-full" style="background:#000000"></span> Black
+          </button>
+          <button type="button" data-color="#dbeafe" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer">
+            <span class="w-3 h-3 rounded-full border border-blue-200" style="background:#dbeafe"></span> Blue
+          </button>
+          <button type="button" data-color="#fce7f3" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer">
+            <span class="w-3 h-3 rounded-full border border-pink-200" style="background:#fce7f3"></span> Pink
+          </button>
+          <button type="button" data-color="#fef3c7" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer">
+            <span class="w-3 h-3 rounded-full border border-amber-200" style="background:#fef3c7"></span> Cream
+          </button>
+          <button type="button" data-color="#dcfce7" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer">
+            <span class="w-3 h-3 rounded-full border border-green-200" style="background:#dcfce7"></span> Mint
+          </button>
+          <button type="button" data-color="#d6ccc2" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer">
+            <span class="w-3 h-3 rounded-full border border-stone-300" style="background:#d6ccc2"></span> Taupe
+          </button>
+        </div>
+
+        <!-- Custom Frame Background Image Upload -->
+        <div class="pt-2.5 border-t border-slate-200 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-[#1d4ed8]">Custom Upload Background Frame</span>
+            <span id="frameBgStatus" class="text-[11px] font-semibold text-slate-700 bg-white px-2.5 py-0.5 rounded-full border border-slate-200">Mode: Warna Solid</span>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="frameBgFile" type="file" accept="image/*" class="block w-full text-xs text-slate-600 bg-white border border-slate-300 rounded-xl file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#1d4ed8] file:text-white hover:file:bg-blue-800 cursor-pointer" />
+            <button type="button" id="clearFrameBgBtn" class="px-3.5 py-2 rounded-xl bg-white hover:bg-red-50 text-slate-700 hover:text-red-600 border border-slate-300 text-xs font-bold transition cursor-pointer whitespace-nowrap">
+              Hapus BG Frame
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Multi-Image Upload -->
+      <div class="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-end">
+        <label class="flex flex-col gap-1.5 text-xs font-semibold text-slate-700 flex-1">
+          <span>Upload Foto (Bisa Banyak Sekaligus)</span>
+          <input id="fileInput" type="file" accept="image/*" multiple class="block w-full text-xs text-slate-600 bg-white border border-slate-300 rounded-xl file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#1d4ed8] file:text-white hover:file:bg-blue-800 cursor-pointer" />
+        </label>
+        <button type="button" id="clearPhotosBtn" class="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-bold transition cursor-pointer whitespace-nowrap">
+          Hapus Foto
+        </button>
+      </div>
+
+      <!-- Active Slot Zoom & Reset -->
+      <div class="subcard p-3.5 space-y-2 border-orange-200 bg-orange-50/40">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-[#ea580c]">Geser &amp; Zoom Foto</span>
+            <span id="activeSlotBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white text-[#ea580c] border border-orange-200">
+              Slot 1
+            </span>
+          </div>
+          <button type="button" id="resetSlotBtn" class="px-2.5 py-1 rounded-lg bg-white hover:bg-orange-50 text-[#ea580c] border border-orange-200 text-[11px] font-bold transition cursor-pointer">
+            Reset Posisi
+          </button>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <span class="text-xs font-semibold text-slate-700">Zoom:</span>
+          <input id="zoomSlider" type="range" min="1" max="2.5" step="0.05" value="1" class="flex-1 accent-[#f97316] cursor-pointer" />
+          <span id="zoomVal" class="text-xs font-mono font-bold text-[#ea580c] bg-white px-2 py-0.5 rounded-md border border-orange-200 min-w-[48px] text-center">1.00×</span>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+        <button type="button" id="downloadPngBtn" class="flex-1 py-3 px-5 rounded-xl bg-[#f97316] hover:bg-[#ea580c] active:scale-[0.99] text-white font-bold text-sm sm:text-base shadow-md shadow-orange-500/20 flex items-center justify-center gap-2 transition cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+          </svg>
+          <span>Unduh PNG (300 DPI)</span>
+        </button>
+
+        <button type="button" id="shareCanonBtn" class="flex-1 py-3 px-5 rounded-xl bg-[#1d4ed8] hover:bg-[#1e40af] active:scale-[0.99] text-white font-bold text-sm sm:text-base shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 transition cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+          </svg>
+          <span>Share ke Canon PRINT</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Proportional A4 Preview Panel -->
+    <section class="card p-4 sm:p-5">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <h2 class="text-sm font-bold text-[#1d4ed8]">Pratinjau Kertas A4 (210 × 297 mm)</h2>
+        <span class="text-[11px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-full">Ketuk &amp; geser foto</span>
+      </div>
+      <div class="bg-slate-200/60 border border-slate-200 rounded-xl p-3 sm:p-4">
+        <div class="stage-wrap" id="stageWrap">
+          <div class="sheet" id="sheet"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-[#0f3d91] text-white text-xs sm:text-sm font-semibold shadow-xl flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-[#f97316]"></span>
+    <span id="toastMsg">Pesan</span>
+  </div>
+
+  <script>
+    const A4_W_MM = 210;
+    const A4_H_MM = 297;
+    const A4_PX_W = 2480;
+    const A4_PX_H = 3508;
+    const PX_PER_MM_300 = A4_PX_W / A4_W_MM;
+
+    const sheetEl = document.getElementById('sheet');
+    const stageWrapEl = document.getElementById('stageWrap');
+    const frameBgEl = document.getElementById('frameBg');
+    const zoomSliderEl = document.getElementById('zoomSlider');
+
+    let activeProduct = 'polaroid';
+    let slots = [];
+    let activeIdx = 0;
+    let uploadedImages = [];
+    let customFrameBg = null;
+    let sheetScale = 1;
+    let toastTimer = null;
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 2400);
+    }
+
+    function isDarkColor(hex) {
+      const c = (hex || '#ffffff').replace('#', '');
+      if (c.length !== 6) return false;
+      const r = parseInt(c.substring(0, 2), 16);
+      const g = parseInt(c.substring(2, 4), 16);
+      const b = parseInt(c.substring(4, 6), 16);
+      return (r * 299 + g * 587 + b * 114) / 1000 < 150;
+    }
+
+    function getCutLineColor(isPolaroid, bgHex) {
+      if (isPolaroid && isDarkColor(bgHex)) {
+        return '#ffffff';
+      }
+      return '#1e293b';
+    }
+
+    function getInnerFrameColor(bgHex) {
+      if (isDarkColor(bgHex)) {
+        return 'rgba(255, 255, 255, 0.45)';
+      }
+      return 'rgba(15, 23, 42, 0.25)';
+    }
+
+    /**
+     * Exact Zero-Gap A4 Millimeter Layouts (single source of truth)
+     */
+    function buildSlots() {
+      const prevState = new Map(
+        slots.map((s) => [s.key, { ox: s.ox, oy: s.oy, zoom: s.zoom, imgIdx: s.imgIdx }])
+      );
+      slots = [];
+
+      if (activeProduct === 'polaroid') {
+        const startX = 15;
+        const topY = 20;
+        const botY = 200;
+
+        // Top 6 Portrait slots (60 x 90 mm, 3 cols x 2 rows)
+        for (let r = 0; r < 2; r++) {
+          for (let c = 0; c < 3; c++) {
+            const key = `p-${r}-${c}`;
+            const saved = prevState.get(key) || { ox: 0, oy: 0, zoom: 1, imgIdx: null };
+            slots.push({
+              key,
+              kind: 'polaroid',
+              rot: false,
+              x: startX + c * 60,
+              y: topY + r * 90,
+              w: 60,
+              h: 90,
+              label: `Portrait ${r * 3 + c + 1}`,
+              ...saved
+            });
+          }
+        }
+
+        // Bottom 2 Landscape slots (90 x 60 mm, 2 cols x 1 row, rotated 90 deg CW)
+        for (let c = 0; c < 2; c++) {
+          const key = `l-${c}`;
+          const saved = prevState.get(key) || { ox: 0, oy: 0, zoom: 1, imgIdx: null };
+          slots.push({
+            key,
+            kind: 'polaroid',
+            rot: true,
+            x: startX + c * 90,
+            y: botY,
+            w: 90,
+            h: 60,
+            label: `Rotate 90° (${c + 1})`,
+            ...saved
+          });
+        }
+      } else if (activeProduct === 'ganci_rect') {
+        // 32 x 52 mm, 5 cols x 4 rows = 20 pcs, startX = 25mm, startY = 44.5mm
+        const startX = 25;
+        const startY = 44.5;
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 5; c++) {
+            const key = `gr-${r}-${c}`;
+            const saved = prevState.get(key) || { ox: 0, oy: 0, zoom: 1, imgIdx: null };
+            slots.push({
+              key,
+              kind: 'ganci',
+              rot: false,
+              x: startX + c * 32,
+              y: startY + r * 52,
+              w: 32,
+              h: 52,
+              label: '3,2×5,2 cm',
+              ...saved
+            });
+          }
+        }
+      } else {
+        // 33 x 33 mm, 5 cols x 7 rows = 35 pcs, startX = 22.5mm, startY = 33mm
+        const startX = 22.5;
+        const startY = 33;
+        for (let r = 0; r < 7; r++) {
+          for (let c = 0; c < 5; c++) {
+            const key = `gs-${r}-${c}`;
+            const saved = prevState.get(key) || { ox: 0, oy: 0, zoom: 1, imgIdx: null };
+            slots.push({
+              key,
+              kind: 'ganci',
+              rot: false,
+              x: startX + c * 33,
+              y: startY + r * 33,
+              w: 33,
+              h: 33,
+              label: '3,3×3,3 cm',
+              ...saved
+            });
+          }
+        }
+      }
+
+      if (uploadedImages.length > 0) {
+        slots.forEach((s, i) => {
+          if (s.imgIdx === null || s.imgIdx >= uploadedImages.length) {
+            s.imgIdx = i % uploadedImages.length;
+          }
+        });
+      }
+
+      activeIdx = Math.min(activeIdx, Math.max(0, slots.length - 1));
+      syncSlotControls();
+      renderSheet();
+    }
+
+    function syncSlotControls() {
+      const s = slots[activeIdx];
+      document.getElementById('activeSlotBadge').textContent = `Slot ${activeIdx + 1}`;
+      const z = s ? s.zoom : 1;
+      zoomSliderEl.value = z;
+      document.getElementById('zoomVal').textContent = `${z.toFixed(2)}×`;
+    }
+
+    function fitSheet() {
+      const rect = stageWrapEl.getBoundingClientRect();
+      if (!rect.width) return;
+      const basePxW = A4_W_MM * (96 / 25.4);
+      sheetScale = rect.width / basePxW;
+      sheetEl.style.transform = `scale(${sheetScale})`;
+    }
+
+    function computeImgCssTransform(s) {
+      return `translate(calc(-50% + ${s.ox}mm), calc(-50% + ${s.oy}mm)) scale(${s.zoom})`;
+    }
+
+    function renderSheet() {
+      document.getElementById('countBadge').textContent = `${slots.length} pcs`;
+      const bg = frameBgEl.value;
+      const cutColor = getCutLineColor(activeProduct === 'polaroid', bg);
+      const innerFrameColor = getInnerFrameColor(bg);
+
+      sheetEl.innerHTML = '';
+
+      slots.forEach((s, idx) => {
+        const slotEl = document.createElement('div');
+        slotEl.className = `slot ${idx === activeIdx ? 'active-slot' : ''}`;
+        slotEl.style.left = `${s.x}mm`;
+        slotEl.style.top = `${s.y}mm`;
+        slotEl.style.width = `${s.w}mm`;
+        slotEl.style.height = `${s.h}mm`;
+        slotEl.style.backgroundColor = s.kind === 'polaroid' ? bg : '#f8fafc';
+
+        const imgData = s.imgIdx !== null ? uploadedImages[s.imgIdx] : null;
+        let imgDomEl = null;
+
+        if (s.kind === 'polaroid') {
+          const inner = document.createElement('div');
+          inner.className = 'polaroid-inner';
+          inner.style.backgroundColor = bg;
+          inner.style.transform = s.rot
+            ? 'translate(-50%, -50%) rotate(90deg)'
+            : 'translate(-50%, -50%)';
+
+          if (customFrameBg) {
+            const bgImg = document.createElement('img');
+            bgImg.className = 'polaroid-bg-img';
+            bgImg.src = customFrameBg.src;
+            bgImg.alt = 'Frame background';
+            inner.appendChild(bgImg);
+          }
+
+          const photoBoxEl = document.createElement('div');
+          photoBoxEl.className = 'photo-box';
+          photoBoxEl.style.width = '53mm';
+          photoBoxEl.style.height = '75.5mm';
+          photoBoxEl.style.border = `0.3mm solid ${innerFrameColor}`;
+          photoBoxEl.style.boxSizing = 'border-box';
+
+          if (imgData) {
+            imgDomEl = document.createElement('img');
+            imgDomEl.src = imgData.src;
+            imgDomEl.alt = s.label;
+            const imgRatio = imgData.naturalW / imgData.naturalH;
+            const boxRatio = 53 / 75.5;
+            if (imgRatio > boxRatio) {
+              imgDomEl.style.height = '100%';
+              imgDomEl.style.width = 'auto';
+            } else {
+              imgDomEl.style.width = '100%';
+              imgDomEl.style.height = 'auto';
+            }
+            imgDomEl.style.transform = computeImgCssTransform(s);
+            photoBoxEl.appendChild(imgDomEl);
+          } else {
+            photoBoxEl.innerHTML = `<span style="font-size:2.8mm;font-weight:700;color:#64748b;text-align:center;">${s.label}</span>`;
+          }
+
+          inner.appendChild(photoBoxEl);
+          slotEl.appendChild(inner);
+        } else {
+          const photoBoxEl = document.createElement('div');
+          photoBoxEl.className = 'photo-box';
+          photoBoxEl.style.width = '100%';
+          photoBoxEl.style.height = '100%';
+          photoBoxEl.style.backgroundColor = '#f8fafc';
+
+          if (imgData) {
+            imgDomEl = document.createElement('img');
+            imgDomEl.src = imgData.src;
+            imgDomEl.alt = s.label;
+            const imgRatio = imgData.naturalW / imgData.naturalH;
+            const boxRatio = s.w / s.h;
+            if (imgRatio > boxRatio) {
+              imgDomEl.style.height = '100%';
+              imgDomEl.style.width = 'auto';
+            } else {
+              imgDomEl.style.width = '100%';
+              imgDomEl.style.height = 'auto';
+            }
+            imgDomEl.style.transform = computeImgCssTransform(s);
+            photoBoxEl.appendChild(imgDomEl);
+          } else {
+            photoBoxEl.innerHTML = `<span style="font-size:2.4mm;font-weight:700;color:#64748b;text-align:center;line-height:1.25;">#${idx + 1}<br>${s.label}</span>`;
+          }
+
+          slotEl.appendChild(photoBoxEl);
+        }
+
+        // Uniform dashed cut line overlay on EVERY slot
+        const cutOverlay = document.createElement('div');
+        cutOverlay.className = 'cut-overlay';
+        cutOverlay.style.border = `0.35mm dashed ${cutColor}`;
+        slotEl.appendChild(cutOverlay);
+
+        // Pointer drag/pan
+        let dragging = false;
+        let startX = 0, startY = 0, startOx = 0, startOy = 0;
+
+        slotEl.addEventListener('pointerdown', (e) => {
+          activeIdx = idx;
+          syncSlotControls();
+          document.querySelectorAll('.slot').forEach((el) => el.classList.remove('active-slot'));
+          slotEl.classList.add('active-slot');
+
+          if (!imgDomEl) return;
+          dragging = true;
+          startX = e.clientX;
+          startY = e.clientY;
+          startOx = s.ox;
+          startOy = s.oy;
+          slotEl.setPointerCapture(e.pointerId);
+        });
+
+        slotEl.addEventListener('pointermove', (e) => {
+          if (!dragging || !imgDomEl) return;
+          const pxPerMmScreen = (96 / 25.4) * sheetScale;
+          const dxScreen = e.clientX - startX;
+          const dyScreen = e.clientY - startY;
+          const dxMm = (s.rot ? dyScreen : dxScreen) / pxPerMmScreen;
+          const dyMm = (s.rot ? -dxScreen : dyScreen) / pxPerMmScreen;
+
+          s.ox = startOx + dxMm;
+          s.oy = startOy + dyMm;
+          imgDomEl.style.transform = computeImgCssTransform(s);
+        });
+
+        const endDrag = (e) => {
+          if (!dragging) return;
+          dragging = false;
+          try { slotEl.releasePointerCapture(e.pointerId); } catch {}
+        };
+        slotEl.addEventListener('pointerup', endDrag);
+        slotEl.addEventListener('pointercancel', endDrag);
+
+        sheetEl.appendChild(slotEl);
+      });
+
+      fitSheet();
+    }
+
+    function drawCoverImage(ctx, imgEl, bx, by, bw, bh, oxMm, oyMm, zoom) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(bx, by, bw, bh);
+      ctx.clip();
+
+      const imgRatio = imgEl.naturalWidth / imgEl.naturalHeight;
+      const boxRatio = bw / bh;
+      let baseW = bw, baseH = bh;
+      if (imgRatio > boxRatio) {
+        baseH = bh;
+        baseW = bh * imgRatio;
+      } else {
+        baseW = bw;
+        baseH = bw / imgRatio;
+      }
+
+      const drawW = baseW * zoom;
+      const drawH = baseH * zoom;
+      const drawX = bx + (bw - drawW) / 2 + oxMm * PX_PER_MM_300;
+      const drawY = by + (bh - drawH) / 2 + oyMm * PX_PER_MM_300;
+
+      ctx.drawImage(imgEl, drawX, drawY, drawW, drawH);
+      ctx.restore();
+    }
+
+    async function renderPngBlob() {
+      const canvas = document.createElement('canvas');
+      canvas.width = A4_PX_W;
+      canvas.height = A4_PX_H;
+      const ctx = canvas.getContext('2d');
+      const mm = (v) => v * PX_PER_MM_300;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const bg = frameBgEl.value;
+      const cutColor = getCutLineColor(activeProduct === 'polaroid', bg);
+      const innerFrameColor = getInnerFrameColor(bg);
+
+      slots.forEach((s, idx) => {
+        const imgData = s.imgIdx !== null ? uploadedImages[s.imgIdx] : null;
+        const cx = mm(s.x + s.w / 2);
+        const cy = mm(s.y + s.h / 2);
+
+        ctx.save();
+        if (s.kind === 'polaroid') {
+          ctx.translate(cx, cy);
+          if (s.rot) ctx.rotate(Math.PI / 2);
+
+          const fw = mm(60);
+          const fh = mm(90);
+          const fx = -fw / 2;
+          const fy = -fh / 2;
+
+          ctx.fillStyle = bg;
+          ctx.fillRect(fx, fy, fw, fh);
+
+          if (customFrameBg) {
+            drawCoverImage(ctx, customFrameBg.imgEl, fx, fy, fw, fh, 0, 0, 1);
+          }
+
+          const px = fx + mm(3.5);
+          const py = fy + mm(3.5);
+          const pw = mm(53);
+          const ph = mm(75.5);
+
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(px, py, pw, ph);
+
+          if (imgData) {
+            drawCoverImage(ctx, imgData.imgEl, px, py, pw, ph, s.ox, s.oy, s.zoom);
+          } else {
+            ctx.fillStyle = '#64748b';
+            ctx.font = `700 ${Math.round(mm(2.8))}px Inter, system-ui, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(s.label, 0, py + ph / 2);
+          }
+
+          // Crisp thin solid inner frame border around the Polaroid photo box
+          ctx.save();
+          ctx.strokeStyle = innerFrameColor;
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([]);
+          ctx.strokeRect(px, py, pw, ph);
+          ctx.restore();
+
+          // Dashed cut line (~0.25mm / 3px) on top of Polaroid slot
+          ctx.save();
+          ctx.strokeStyle = cutColor;
+          ctx.lineWidth = 3;
+          ctx.setLineDash([12, 10]);
+          ctx.strokeRect(fx, fy, fw, fh);
+          ctx.restore();
+        } else {
+          const x = mm(s.x);
+          const y = mm(s.y);
+          const w = mm(s.w);
+          const h = mm(s.h);
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(x, y, w, h);
+
+          if (imgData) {
+            drawCoverImage(ctx, imgData.imgEl, x, y, w, h, s.ox, s.oy, s.zoom);
+          } else {
+            ctx.fillStyle = '#64748b';
+            ctx.font = `700 ${Math.round(mm(2.4))}px Inter, system-ui, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`#${idx + 1}`, x + w / 2, y + h / 2 - mm(1.8));
+            ctx.fillText(s.label, x + w / 2, y + h / 2 + mm(1.8));
+          }
+
+          // Dashed cut line (~0.25mm / 3px) on top of Ganci slot
+          ctx.save();
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([12, 10]);
+          ctx.strokeRect(x, y, w, h);
+          ctx.restore();
+        }
+        ctx.restore();
+      });
+
+      return new Promise((resolve, reject) => {
+        canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error('Gagal membuat PNG'));
+        }, 'image/png', 1.0);
+      });
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+
+    // Product tabs
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeProduct = btn.dataset.product;
+        document.querySelectorAll('.preset-btn').forEach((b) => {
+          b.className = 'preset-btn text-left p-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition cursor-pointer';
+          b.querySelector('span:first-child').className = 'text-xs sm:text-sm font-bold text-slate-800';
+          b.querySelector('span:last-child').className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700';
+          b.querySelector('div:last-child').className = 'text-[11px] text-slate-500 mt-1';
+        });
+        btn.className = 'preset-btn text-left p-3 rounded-xl border border-blue-500 bg-blue-50 shadow-sm transition cursor-pointer';
+        btn.querySelector('span:first-child').className = 'text-xs sm:text-sm font-bold text-[#1d4ed8]';
+        btn.querySelector('span:last-child').className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#1d4ed8] text-white';
+        btn.querySelector('div:last-child').className = 'text-[11px] text-blue-800 mt-1';
+
+        document.getElementById('polaroidOptions').classList.toggle('hidden', activeProduct !== 'polaroid');
+        buildSlots();
+      });
+    });
+
+    // Polaroid frame color & swatches
+    function setFrameBg(hex) {
+      frameBgEl.value = hex;
+      document.getElementById('frameBgHex').textContent = hex.toUpperCase();
+      renderSheet();
+    }
+    frameBgEl.addEventListener('input', (e) => setFrameBg(e.target.value));
+    document.querySelectorAll('#swatchRow button').forEach((sw) => {
+      sw.addEventListener('click', () => setFrameBg(sw.dataset.color));
+    });
+
+    // Custom frame background image upload
+    document.getElementById('frameBgFile').addEventListener('change', (e) => {
+      const file = (e.target.files || [])[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const imgEl = new Image();
+        imgEl.onload = () => {
+          customFrameBg = {
+            src: reader.result,
+            imgEl,
+            naturalW: imgEl.naturalWidth,
+            naturalH: imgEl.naturalHeight
+          };
+          document.getElementById('frameBgStatus').textContent = 'Mode: Custom Gambar';
+          renderSheet();
+          showToast('Background frame custom diterapkan.');
+        };
+        imgEl.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('clearFrameBgBtn').addEventListener('click', () => {
+      customFrameBg = null;
+      document.getElementById('frameBgFile').value = '';
+      document.getElementById('frameBgStatus').textContent = 'Mode: Warna Solid';
+      renderSheet();
+      showToast('Kembali ke warna solid.');
+    });
+
+    // Multi-image upload via FileReader
+    document.getElementById('fileInput').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+
+      const loaded = await Promise.all(
+        files.map((file) => new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const imgEl = new Image();
+            imgEl.onload = () => resolve({
+              src: reader.result,
+              imgEl,
+              naturalW: imgEl.naturalWidth,
+              naturalH: imgEl.naturalHeight
+            });
+            imgEl.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        }))
+      );
+
+      uploadedImages = uploadedImages.concat(loaded);
+      slots.forEach((s, i) => { s.imgIdx = i % uploadedImages.length; });
+      renderSheet();
+      showToast(`${loaded.length} foto dimuat ke lembar A4.`);
+    });
+
+    document.getElementById('clearPhotosBtn').addEventListener('click', () => {
+      uploadedImages = [];
+      slots.forEach((s) => { s.imgIdx = null; s.ox = 0; s.oy = 0; s.zoom = 1; });
+      document.getElementById('fileInput').value = '';
+      syncSlotControls();
+      renderSheet();
+      showToast('Semua foto dihapus.');
+    });
+
+    // Zoom & reset
+    zoomSliderEl.addEventListener('input', () => {
+      const s = slots[activeIdx];
+      if (!s) return;
+      s.zoom = Number(zoomSliderEl.value) || 1;
+      document.getElementById('zoomVal').textContent = `${s.zoom.toFixed(2)}×`;
+      const activeImg = sheetEl.querySelector('.slot.active-slot .photo-box img');
+      if (activeImg) {
+        activeImg.style.transform = computeImgCssTransform(s);
+      }
+    });
+
+    document.getElementById('resetSlotBtn').addEventListener('click', () => {
+      const s = slots[activeIdx];
+      if (!s) return;
+      s.ox = 0;
+      s.oy = 0;
+      s.zoom = 1;
+      syncSlotControls();
+      renderSheet();
+      showToast(`Posisi & zoom Slot ${activeIdx + 1} direset.`);
+    });
+
+    // Download PNG (300 DPI)
+    document.getElementById('downloadPngBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('downloadPngBtn');
+      const orig = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span>Membuat PNG...</span>';
+      try {
+        const blob = await renderPngBlob();
+        downloadBlob(blob, `craftkita-${activeProduct}-A4-300dpi.png`);
+        showToast('PNG A4 (2480×3508 px) berhasil diunduh.');
+      } catch (err) {
+        console.error(err);
+        showToast('Gagal mengunduh PNG.');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+      }
+    });
+
+    // Share ke Canon PRINT
+    document.getElementById('shareCanonBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('shareCanonBtn');
+      const orig = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span>Menyiapkan file...</span>';
+      try {
+        const blob = await renderPngBlob();
+        const filename = `craftkita-${activeProduct}-A4-300dpi.png`;
+        const file = new File([blob], filename, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: 'Craftkita | Layout Program',
+            text: 'Pilih Canon PRINT untuk mencetak ukuran A4 (100% / Actual Size).'
+          });
+          showToast('Menu Share dibuka. Pilih Canon PRINT.');
+        } else {
+          downloadBlob(blob, filename);
+          showToast('PNG diunduh — buka lewat Canon PRINT.');
+        }
+      } catch (err) {
+        if (err && err.name !== 'AbortError') {
+          console.error(err);
+          showToast('Gagal membagikan file.');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+      }
+    });
+
+    if (window.ResizeObserver) {
+      new ResizeObserver(fitSheet).observe(stageWrapEl);
+    }
+    window.addEventListener('resize', fitSheet);
+
+    buildSlots();
+  </script>
+</body>
+</html>
