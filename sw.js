@@ -1,5 +1,11 @@
-const CACHE_NAME = 'craftkita-layout-v1';
-const ASSETS = ['./', './index.html', './manifest.json'];
+const CACHE_NAME = 'craftkita-layout-v3';
+const ASSETS = [
+  './',
+  './index.html',
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png'
+];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)));
